@@ -1,0 +1,1024 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>音読大相撲</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;700;900&family=Zen+Antique&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --red:      #8b0000;
+      --red-mid:  #b22222;
+      --red-lite: #f8e8e8;
+      --gold:     #c9a227;
+      --gold-lt:  #f5e6a3;
+      --blue:     #1a5276;
+      --green:    #1a7a45;
+      --ink:      #1c1c1c;
+      --paper:    #fdfaf0;
+      --paper2:   #f5f0e0;
+      --shadow:   rgba(0,0,0,.18);
+      --radius:   14px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Noto Serif JP', serif;
+      background: var(--paper);
+      background-image:
+        radial-gradient(circle at 20% 20%, rgba(201,162,39,.08) 0%, transparent 60%),
+        radial-gradient(circle at 80% 80%, rgba(139,0,0,.06) 0%, transparent 60%);
+      min-height: 100vh;
+      color: var(--ink);
+      padding: 0 0 60px;
+    }
+ 
+    /* ── カード ── */
+    .card {
+      background: white;
+      border: 2px solid var(--red);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 14px;
+      box-shadow: 0 6px 18px var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+    .card::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 4px;
+      background: linear-gradient(90deg, var(--red), var(--gold), var(--red));
+    }
+ 
+    /* ── タイトル ── */
+    .page-title {
+      font-family: 'Zen Antique', serif;
+      font-size: 2rem;
+      text-align: center;
+      color: var(--red);
+      padding: 20px 10px 6px;
+      letter-spacing: .12em;
+    }
+    .subtitle { text-align: center; color: var(--gold); font-size: .85rem; margin-bottom: 16px; letter-spacing: .15em; }
+    h3 { font-family: 'Zen Antique', serif; text-align: center; color: var(--red); font-size: 1.25rem; margin-bottom: 10px; }
+ 
+    /* ── フォーム ── */
+    select, input[type="password"], input[type="url"], input[type="text"] {
+      width: 100%; padding: 13px 14px; margin: 6px 0;
+      border-radius: 10px; font-size: 1rem;
+      border: 2px solid #ddd; background: white;
+      font-family: 'Noto Serif JP', serif; color: var(--ink);
+      transition: border-color .2s;
+    }
+    select {
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M0 0l6 8 6-8z' fill='%238b0000'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 14px center;
+    }
+    select:focus, input:focus { outline: none; border-color: var(--red); }
+ 
+    /* ── ボタン ── */
+    .btn {
+      width: 100%; padding: 15px; margin: 8px 0;
+      border-radius: 12px; font-size: 1.05rem; font-weight: 700;
+      cursor: pointer; border: none;
+      font-family: 'Noto Serif JP', serif; letter-spacing: .05em;
+      transition: transform .15s, box-shadow .15s;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn-main { background: linear-gradient(135deg, var(--red-mid), var(--red)); color: white; box-shadow: 0 4px 12px rgba(139,0,0,.35); }
+    .btn-sub  { background: linear-gradient(135deg, #1d8a50, var(--green)); color: white; box-shadow: 0 4px 12px rgba(26,122,69,.35); }
+    .btn-blue { background: linear-gradient(135deg, #2980b9, var(--blue)); color: white; box-shadow: 0 4px 12px rgba(26,82,118,.35); }
+    .btn-gray { background: var(--paper2); color: #666; border: 1px solid #ccc; font-size: .9rem; }
+    .btn-stop { background: linear-gradient(135deg, #e74c3c, #c0392b); color: white; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:.75;} }
+    .btn-row { display: flex; gap: 10px; }
+    .btn-row .btn { width: 50%; margin: 0; }
+    hr { border: 0; border-top: 1px dashed #ddd; margin: 16px 0; }
+ 
+    /* ── ローディング ── */
+    #loadStatus { text-align: center; padding: 30px 20px; color: #888; font-size: .95rem; }
+    .spinner {
+      display: inline-block; width: 28px; height: 28px;
+      border: 3px solid #eee; border-top-color: var(--red);
+      border-radius: 50%; animation: spin .8s linear infinite; margin-bottom: 10px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+ 
+    /* ── 力士カード ── */
+    .fighter-card {
+      display: flex; align-items: center; gap: 14px;
+      background: linear-gradient(135deg, var(--red-lite), white);
+      border: 1px solid #e0b0b0; border-radius: 12px;
+      padding: 14px 16px; margin-bottom: 14px;
+    }
+    .fighter-avatar {
+      width: 56px; height: 56px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--red), var(--gold));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.8rem; flex-shrink: 0; box-shadow: 0 3px 8px var(--shadow);
+    }
+    .fighter-info h4 { font-size: 1.15rem; color: var(--red); margin-bottom: 2px; }
+    .fighter-info p  { font-size: .82rem; color: #666; }
+    .power-bar-wrap  { margin-top: 6px; }
+    .power-label     { font-size: .75rem; color: #888; margin-bottom: 3px; }
+    .power-bar       { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; }
+    .power-fill      { height: 100%; background: linear-gradient(90deg, var(--gold), var(--red)); border-radius: 4px; transition: width .8s ease; }
+ 
+    /* ── テキスト表示 ── */
+    #feedbackArea {
+      background: var(--paper); border: 1px solid #d8d0b8;
+      border-radius: 10px; padding: 16px;
+      line-height: 2.4; font-size: 1.2rem; margin-bottom: 12px; min-height: 90px;
+    }
+    .word { display: inline-block; padding: 0 3px; border-radius: 4px; cursor: pointer; transition: background .2s; }
+    .word:hover { background: var(--gold-lt); }
+    .correct { color: #155724; font-weight: 700; background: #d4edda; }
+    .mistake { color: #721c24; background: #f8d7da; text-decoration: underline wavy #e74c3c; }
+    .proper  { color: var(--blue); font-style: italic; border-bottom: 1px dashed var(--blue); }
+ 
+    #liveDisplay {
+      min-height: 48px; background: #f0f5ff; border-radius: 10px;
+      padding: 12px 14px; font-size: .95rem; color: #555;
+      margin-bottom: 10px; border-left: 5px solid var(--blue); line-height: 1.6;
+    }
+    #recordingIndicator { display: none; text-align: center; padding: 5px; color: #e74c3c; font-weight: 700; font-size: .85rem; margin-bottom: 6px; }
+    #recordingIndicator.active { display: block; }
+    .rec-dot { display: inline-block; width: 10px; height: 10px; background: #e74c3c; border-radius: 50%; margin-right: 6px; animation: blink 1s infinite; }
+    @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0;} }
+ 
+    /* ── 結果 ── */
+    #resultInfo { font-weight: 700; text-align: center; padding: 12px; background: #fff9f0; border-radius: 10px; margin-bottom: 10px; display: none; }
+    .result-win  { font-size: 1.6rem; color: var(--green) !important; }
+    .result-lose { font-size: 1.4rem; color: var(--red)   !important; }
+ 
+    /* ── エラー ── */
+    .error-box { background: #fff3cd; border: 2px solid #ffc107; border-radius: 12px; padding: 16px; margin-bottom: 12px; font-size: .9rem; line-height: 1.8; }
+ 
+    /* ── セクション ── */
+    .section { display: none; }
+    .section.active { display: block; }
+ 
+    /* ── GAS URL設定 ── */
+    #gasUrlBox { background: #e8f4fd; border: 2px solid var(--blue); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+    #gasUrlBox p { font-size: .85rem; color: var(--blue); margin-bottom: 8px; line-height: 1.7; }
+    #gasUrlBox .url-hint { font-size: .75rem; color: #888; margin-top: 4px; }
+ 
+    /* ─────────────────────────────────────────
+       ダッシュボード共通
+    ───────────────────────────────────────── */
+    .dash-section { margin-bottom: 20px; }
+    .dash-title {
+      font-family: 'Zen Antique', serif;
+      font-size: 1rem; color: var(--red);
+      border-bottom: 2px solid var(--gold-lt);
+      padding-bottom: 6px; margin-bottom: 12px;
+      display: flex; align-items: center; gap: 8px;
+    }
+ 
+    /* ── 統計カード群 ── */
+    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+    .stat-box {
+      background: linear-gradient(135deg, var(--red-lite), white);
+      border: 1px solid #e0b0b0; border-radius: 12px;
+      padding: 12px 8px; text-align: center;
+    }
+    .stat-num  { font-size: 1.6rem; font-weight: 900; color: var(--red); line-height: 1.1; }
+    .stat-unit { font-size: .65rem; color: #888; margin-top: 2px; }
+    .stat-label{ font-size: .7rem;  color: #666; margin-top: 4px; }
+ 
+    /* ── 折れ線グラフ（SVG） ── */
+    .chart-wrap { background: #fafafa; border: 1px solid #e8e8e8; border-radius: 10px; padding: 10px; margin-bottom: 16px; overflow-x: auto; }
+    .chart-wrap svg { display: block; }
+ 
+    /* ── レッスン別テーブル ── */
+    .lesson-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+    .lesson-table th { background: var(--red); color: white; padding: 8px 6px; text-align: center; font-weight: 700; }
+    .lesson-table td { padding: 8px 6px; text-align: center; border-bottom: 1px solid #eee; }
+    .lesson-table tr:nth-child(even) td { background: #fafaf5; }
+    .lesson-table tr:last-child td { border-bottom: none; }
+ 
+    /* ── 先生ダッシュボード：生徒テーブル ── */
+    .student-table-wrap { overflow-x: auto; margin-bottom: 16px; }
+    .student-table { width: 100%; border-collapse: collapse; font-size: .78rem; min-width: 520px; }
+    .student-table th { background: var(--red); color: white; padding: 8px 6px; text-align: center; position: sticky; top: 0; }
+    .student-table td { padding: 7px 6px; text-align: center; border-bottom: 1px solid #eee; }
+    .student-table tr:nth-child(even) td { background: #fafaf5; }
+    .student-table .rank-badge {
+      display: inline-block; padding: 2px 8px; border-radius: 20px;
+      font-size: .7rem; font-weight: 700; background: var(--gold-lt); color: var(--red);
+    }
+    /* スコアに色 */
+    .score-hi { color: var(--green); font-weight: 700; }
+    .score-mi { color: var(--gold);  font-weight: 700; }
+    .score-lo { color: var(--red);   font-weight: 700; }
+ 
+    /* ── タブ ── */
+    .tab-row { display: flex; gap: 0; margin-bottom: 16px; }
+    .tab-btn {
+      flex: 1; padding: 10px; border: none; cursor: pointer;
+      font-family: 'Noto Serif JP', serif; font-size: .88rem; font-weight: 700;
+      background: #eee; color: #666; transition: .2s;
+    }
+    .tab-btn:first-child { border-radius: 10px 0 0 10px; }
+    .tab-btn:last-child  { border-radius: 0 10px 10px 0; }
+    .tab-btn.active { background: var(--red); color: white; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+ 
+    /* ── 先生ログイン ── */
+    #teacherLoginBox { background: #f0f5ff; border: 2px solid var(--blue); border-radius: 12px; padding: 14px; margin-top: 10px; }
+    #teacherLoginBox p { font-size: .85rem; color: var(--blue); margin-bottom: 8px; }
+ 
+    /* ── 進捗バー（生徒別） ── */
+    .prog-bar-wrap { margin: 2px 0; }
+    .prog-bar { height: 6px; background: #eee; border-radius: 3px; overflow: hidden; display: inline-block; width: 60px; vertical-align: middle; }
+    .prog-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--gold), var(--red)); }
+  </style>
+</head>
+<body>
+ 
+<div class="page-title">🏆 音読大相撲</div>
+<div class="subtitle">― 稽古と本場所で強くなれ ―</div>
+ 
+<!-- =============================================================== セクション：GAS URL設定 -->
+<div id="section-setup" class="section active" style="padding:0 12px;">
+  <div class="card">
+    <h3>⚙️ 初期設定</h3>
+    <div id="gasUrlBox">
+      <p>GAS WebアプリのURLを入力してください。<br>
+         デプロイ → 「ウェブアプリ」→「URLをコピー」で取得できます。</p>
+      <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/...../exec">
+      <p class="url-hint">※ このURLはブラウザのローカルストレージに保存されます。</p>
+    </div>
+    <button class="btn btn-main" onclick="saveGasUrl()">接続して力士名簿を読み込む</button>
+    <div id="setupError" class="error-box" style="display:none;"></div>
+  </div>
+</div>
+ 
+<!-- =============================================================== セクション：ログイン -->
+<div id="section-login" class="section" style="padding:0 12px;">
+  <div class="card">
+    <h3>🎌 入門</h3>
+    <div id="loadStatus"><div class="spinner"></div><br>力士名簿を確認中…</div>
+    <div id="loginControls" style="display:none;">
+      <select id="gradeSel" onchange="loadClasses()"><option value="">学年を選択</option></select>
+      <select id="classSel" style="display:none;"></select>
+      <select id="nameSel" style="display:none;"></select>
+      <button class="btn btn-main" onclick="tryLogin()">入門する</button>
+      <hr>
+      <!-- 先生ログイン -->
+      <div id="teacherLoginBox">
+        <p>📋 先生はこちら（全生徒データを閲覧）</p>
+        <input id="teacherGradeSel2" type="text" placeholder="学年（例: 7）" style="margin-bottom:6px;">
+        <input id="teacherPass" type="password" placeholder="先生用パスワード">
+        <button class="btn btn-blue" onclick="teacherLogin()">先生としてログイン</button>
+      </div>
+    </div>
+  </div>
+</div>
+ 
+<!-- =============================================================== セクション：ロビー（生徒） -->
+<div id="section-lobby" class="section" style="padding:0 12px;">
+  <div class="card">
+    <div class="fighter-card">
+      <div class="fighter-avatar">🏋️</div>
+      <div class="fighter-info">
+        <h4 id="myNameDisp">--</h4>
+        <p id="myRankDisp">--</p>
+        <div class="power-bar-wrap">
+          <div class="power-label">戦闘力 <span id="myPowerNum">--</span></div>
+          <div class="power-bar"><div class="power-fill" id="myPowerFill" style="width:30%"></div></div>
+        </div>
+      </div>
+    </div>
+ 
+    <!-- タブ：稽古/対戦 ↔ マイ成績 -->
+    <div class="tab-row">
+      <button class="tab-btn active" onclick="switchTab('arena-tab')">⚔️ 稽古・対戦</button>
+      <button class="tab-btn"       onclick="switchTab('stats-tab')">📊 マイ成績</button>
+    </div>
+ 
+    <div id="arena-tab" class="tab-content active">
+      <button class="btn btn-sub" onclick="startMode('practice')">🧱 稽古（練習）</button>
+      <hr>
+      <p style="text-align:center; font-weight:700; color:var(--red); margin-bottom:8px;">🔥 対戦（勝負）</p>
+      <select id="targetOpponent"><option value="">相手を選択</option></select>
+      <button class="btn btn-main" onclick="prepareBattle()">勝負を挑む！</button>
+    </div>
+ 
+    <div id="stats-tab" class="tab-content">
+      <div id="myStatsContent">
+        <div style="text-align:center; padding:20px; color:#aaa;"><div class="spinner"></div><br>読み込み中…</div>
+      </div>
+    </div>
+  </div>
+</div>
+ 
+<!-- =============================================================== セクション：アリーナ -->
+<div id="section-arena" class="section" style="padding:0 12px;">
+  <div class="card">
+    <h3 id="arenaTitle">--</h3>
+    <div style="text-align:center; font-size:1.4rem; opacity:.4; margin-bottom:8px;">〇</div>
+ 
+    <select id="assignmentSelect" onchange="loadText()"></select>
+    <div class="btn-row" style="margin:10px 0;">
+      <button class="btn" style="background:var(--blue);color:white;" onclick="playTTS('full')">▶ お手本</button>
+      <button class="btn" style="background:#666;color:white;"        onclick="stopTTS()">■ 停止</button>
+    </div>
+ 
+    <div id="feedbackArea">課題テキストがここに表示されます。</div>
+    <div id="liveDisplay">「はっけよい」ボタンで開始します</div>
+    <div id="recordingIndicator"><span class="rec-dot"></span>録音中…話し終わったら「止めて判定」を押してください</div>
+    <div id="resultInfo"></div>
+ 
+    <button id="recordBtn" class="btn btn-sub" onclick="handleMic()">🎤 はっけよい！</button>
+    <button class="btn btn-gray" onclick="backToLobby()">土俵を降りる</button>
+  </div>
+</div>
+ 
+<!-- =============================================================== セクション：先生ダッシュボード -->
+<div id="section-teacher" class="section" style="padding:0 12px;">
+  <div class="card">
+    <h3>📋 先生ダッシュボード</h3>
+ 
+    <!-- クラス絞り込み -->
+    <div style="display:flex; gap:8px; margin-bottom:14px; align-items:center;">
+      <select id="teacherClassFilter" onchange="filterTeacherTable()" style="margin:0; flex:1;">
+        <option value="">全クラス</option>
+      </select>
+      <select id="teacherAssignFilter" onchange="filterTeacherTable()" style="margin:0; flex:1;">
+        <option value="">全レッスン</option>
+      </select>
+    </div>
+ 
+    <!-- 全体サマリ -->
+    <div id="teacherSummary" class="stat-grid"></div>
+ 
+    <!-- 生徒別テーブル -->
+    <div class="dash-title">👥 生徒別成績一覧</div>
+    <div class="student-table-wrap">
+      <table class="student-table" id="teacherTable">
+        <thead>
+          <tr>
+            <th>名前</th><th>クラス</th><th>段位</th>
+            <th>平均<br>スコア</th><th>平均<br>WPM</th>
+            <th>練習<br>回数</th><th>対戦<br>勝率</th>
+          </tr>
+        </thead>
+        <tbody id="teacherTableBody">
+          <tr><td colspan="7"><div class="spinner" style="margin:10px auto;"></div></td></tr>
+        </tbody>
+      </table>
+    </div>
+ 
+    <!-- レッスン別集計 -->
+    <div class="dash-title">📚 レッスン別 クラス平均</div>
+    <div style="overflow-x:auto;">
+      <table class="lesson-table" id="teacherLessonTable">
+        <thead><tr><th>レッスン</th><th>平均スコア</th><th>平均WPM</th><th>総練習回数</th></tr></thead>
+        <tbody id="teacherLessonBody"></tbody>
+      </table>
+    </div>
+ 
+    <button class="btn btn-gray" style="margin-top:16px;" onclick="showSection('login')">← ログイン画面に戻る</button>
+  </div>
+</div>
+ 
+<script>
+/* ================================================================
+   グローバル変数
+================================================================ */
+var GAS_URL          = "";
+var TEACHER_PASSWORD = "sumo2026"; // ← 先生パスワード（任意に変更可）
+var myData           = null;
+var fighters         = [];
+var assignments      = [];
+var currentWords     = [];
+var currentMode      = "";
+var selectedOpponent = null;
+var recognition      = null;
+var isRecording      = false;
+var finalTranscript  = "";
+var startTime, endTime;
+var synth            = window.speechSynthesis;
+var allLogs          = [];   // キャッシュ
+ 
+/* ================================================================
+   初期化
+================================================================ */
+window.onload = function() {
+  var saved = localStorage.getItem('ondoSumo_gasUrl');
+  if (saved && saved.startsWith('https://script.google.com')) {
+    document.getElementById('gasUrlInput').value = saved;
+    GAS_URL = saved;
+    showSection('login');
+    loadGrades();
+  } else {
+    showSection('setup');
+  }
+};
+ 
+/* ================================================================
+   GAS URL 設定
+================================================================ */
+function saveGasUrl() {
+  var url = document.getElementById('gasUrlInput').value.trim();
+  if (!url || !url.startsWith('https://script.google.com')) {
+    showSetupError('正しいGAS WebアプリURLを入力してください。');
+    return;
+  }
+  GAS_URL = url;
+  localStorage.setItem('ondoSumo_gasUrl', url);
+  showSection('login');
+  loadGrades();
+}
+function showSetupError(msg) {
+  var el = document.getElementById('setupError');
+  el.style.display = 'block';
+  el.innerHTML = '<strong>⚠️ エラー：</strong>' + msg;
+}
+ 
+/* ================================================================
+   JSONP 呼び出し
+================================================================ */
+function callGAS(params, onSuccess, onError) {
+  var qs = Object.keys(params).map(function(k) {
+    return encodeURIComponent(k) + '=' + encodeURIComponent(
+      typeof params[k] === 'object' ? JSON.stringify(params[k]) : params[k]);
+  }).join('&');
+  var cbName = 'cb_' + Date.now() + '_' + Math.floor(Math.random()*1000);
+  var script = document.createElement('script');
+  var timeout = setTimeout(function() {
+    cleanup();
+    if (onError) onError(new Error('タイムアウト（15秒）'));
+  }, 15000);
+  function cleanup() {
+    clearTimeout(timeout);
+    delete window[cbName];
+    if (script.parentNode) script.parentNode.removeChild(script);
+  }
+  window[cbName] = function(data) {
+    cleanup();
+    if (data && data.error) { if (onError) onError(new Error(data.error)); }
+    else onSuccess(data);
+  };
+  script.src = GAS_URL + '?' + qs + '&callback=' + cbName;
+  document.head.appendChild(script);
+}
+ 
+/* ================================================================
+   学年・クラス・生徒
+================================================================ */
+function loadGrades() {
+  document.getElementById('loadStatus').innerHTML = '<div class="spinner"></div><br>学年を読み込み中…';
+  document.getElementById('loginControls').style.display = 'none';
+  callGAS({ action: 'getGrades' }, function(grades) {
+    var s = document.getElementById('gradeSel');
+    s.innerHTML = '<option value="">学年を選択</option>';
+    grades.forEach(function(g) { s.add(new Option(g + '年生', g)); });
+    document.getElementById('loadStatus').style.display = 'none';
+    document.getElementById('loginControls').style.display = 'block';
+  }, function(err) {
+    document.getElementById('loadStatus').innerHTML =
+      '<div class="error-box"><strong>接続エラー：</strong>' + (err.message||err) +
+      '<br><a href="#" onclick="showSection(\'setup\');return false;">URLを再設定する</a></div>';
+  });
+}
+ 
+function loadClasses() {
+  var g = document.getElementById('gradeSel').value;
+  if (!g) return;
+  var s = document.getElementById('classSel');
+  s.innerHTML = '<option value="">読み込み中…</option>';
+  s.style.display = 'block';
+  document.getElementById('nameSel').style.display = 'none';
+  callGAS({ action: 'getClasses', grade: g }, function(classes) {
+    s.innerHTML = '<option value="">クラスを選択</option>';
+    classes.forEach(function(c) { s.add(new Option(c + '組', c)); });
+    s.onchange = loadNames;
+  }, function(err) { s.innerHTML = '<option>エラー：' + err.message + '</option>'; });
+}
+ 
+function loadNames() {
+  var g = document.getElementById('gradeSel').value;
+  var c = document.getElementById('classSel').value;
+  if (!c) return;
+  var s = document.getElementById('nameSel');
+  s.innerHTML = '<option value="">読み込み中…</option>';
+  s.style.display = 'block';
+  callGAS({ action: 'getFighters', grade: g, className: c }, function(fs) {
+    fighters = fs;
+    s.innerHTML = '<option value="">名前を選択</option>';
+    fs.forEach(function(f) { s.add(new Option(f.name, f.id)); });
+  }, function(err) { s.innerHTML = '<option>エラー：' + err.message + '</option>'; });
+}
+ 
+function tryLogin() {
+  var id = document.getElementById('nameSel').value;
+  if (!id) { alert('名前を選択してください'); return; }
+  myData = fighters.find(function(f) { return String(f.id) === String(id); });
+ 
+  var power = Number(myData.power) || 100;
+  document.getElementById('myNameDisp').innerText = myData.name;
+  document.getElementById('myRankDisp').innerText = myData.rank || '序ノ口';
+  document.getElementById('myPowerNum').innerText = power;
+  document.getElementById('myPowerFill').style.width = Math.min(power / 3, 100) + '%';
+ 
+  var ops = document.getElementById('targetOpponent');
+  ops.innerHTML = '<option value="">相手を選択</option>';
+  fighters.forEach(function(f) {
+    if (String(f.id) !== String(id)) ops.add(new Option(f.name + '（' + f.rank + '）', f.id));
+  });
+ 
+  callGAS({ action: 'getAssignments', grade: document.getElementById('gradeSel').value },
+    function(as) {
+      assignments = as;
+      var sel = document.getElementById('assignmentSelect');
+      sel.innerHTML = '';
+      as.forEach(function(a, i) { sel.add(new Option(a.title, i)); });
+      showSection('lobby');
+      // 成績タブ用データを先読み
+      loadMyStats();
+    },
+    function(err) { alert('課題取得エラー：' + err.message); }
+  );
+}
+ 
+/* ================================================================
+   先生ログイン
+================================================================ */
+function teacherLogin() {
+  var pass  = document.getElementById('teacherPass').value;
+  var grade = document.getElementById('teacherGradeSel2').value.trim();
+  if (pass !== TEACHER_PASSWORD) { alert('パスワードが違います'); return; }
+  if (!grade) { alert('学年を入力してください'); return; }
+  showSection('teacher');
+  loadTeacherDashboard(grade);
+}
+ 
+/* ================================================================
+   画面切り替え
+================================================================ */
+function showSection(id) {
+  document.querySelectorAll('.section').forEach(function(el) { el.classList.remove('active'); });
+  document.getElementById('section-' + id).classList.add('active');
+}
+ 
+function switchTab(tabId) {
+  document.querySelectorAll('.tab-btn').forEach(function(b,i) {
+    b.classList.toggle('active', (i === 0 && tabId === 'arena-tab') || (i === 1 && tabId === 'stats-tab'));
+  });
+  document.querySelectorAll('.tab-content').forEach(function(c) { c.classList.remove('active'); });
+  document.getElementById(tabId).classList.add('active');
+}
+ 
+function startMode(m) {
+  currentMode = m;
+  document.getElementById('arenaTitle').innerText = m === 'practice' ? '🧱 稽古場' : '💥 本場所';
+  showSection('arena');
+  loadText();
+  resetArena();
+}
+ 
+function prepareBattle() {
+  var oppId = document.getElementById('targetOpponent').value;
+  if (!oppId) { alert('相手を選んでください'); return; }
+  selectedOpponent = fighters.find(function(f) { return String(f.id) === String(oppId); });
+  startMode('battle');
+}
+ 
+function backToLobby() {
+  synth.cancel();
+  if (isRecording) stopRecording();
+  showSection('lobby');
+}
+ 
+function resetArena() {
+  document.getElementById('liveDisplay').innerText = '「はっけよい」ボタンで開始します';
+  document.getElementById('resultInfo').style.display = 'none';
+  document.getElementById('recordingIndicator').classList.remove('active');
+  var btn = document.getElementById('recordBtn');
+  btn.innerText = '🎤 はっけよい！';
+  btn.className = 'btn btn-sub';
+}
+ 
+/* ================================================================
+   テキスト表示
+================================================================ */
+function loadText() {
+  var idx = document.getElementById('assignmentSelect').value;
+  if (!assignments[idx]) return;
+  var rawText = assignments[idx].text;
+  var regex = /<([^>]+)>|(\S+)/g;
+  currentWords = [];
+  var m;
+  while ((m = regex.exec(rawText)) !== null) {
+    if (m[1]) currentWords.push({ clean: m[1].replace(/[.,?!]/g,'').toLowerCase(), display: m[1], isProper: true });
+    else      currentWords.push({ clean: m[2].replace(/[.,?!]/g,'').toLowerCase(), display: m[2], isProper: false });
+  }
+  renderWords([]);
+}
+ 
+function renderWords(heardArr) {
+  var area = document.getElementById('feedbackArea');
+  area.innerHTML = '';
+  currentWords.forEach(function(w) {
+    var span = document.createElement('span');
+    span.innerText = w.display + ' ';
+    span.className = 'word' + (w.isProper ? ' proper' : '');
+    span.onclick = (function(wd) { return function(e) { e.stopPropagation(); playTTS(wd); }; })(w.display);
+    if (heardArr.length > 0) {
+      if (w.isProper || heardArr.some(function(h) { return h.includes(w.clean); })) span.classList.add('correct');
+      else span.classList.add('mistake');
+    }
+    area.appendChild(span);
+  });
+}
+ 
+/* ================================================================
+   マイク
+================================================================ */
+function handleMic() {
+  if (isRecording) { stopRecording(); return; }
+  var Speech = window.webkitSpeechRecognition || window.SpeechRecognition;
+  if (!Speech) { alert('音声認識はGoogle Chrome（PC）でのみ使用できます。'); return; }
+ 
+  synth.cancel();
+  recognition = new Speech();
+  recognition.lang = 'en-US';
+  recognition.continuous = true;
+  recognition.interimResults = true;
+ 
+  recognition.onstart = function() {
+    isRecording = true; finalTranscript = ''; startTime = new Date();
+    var btn = document.getElementById('recordBtn');
+    btn.innerText = '🛑 止めて判定'; btn.className = 'btn btn-stop';
+    document.getElementById('liveDisplay').innerText = '聞いています…';
+    document.getElementById('recordingIndicator').classList.add('active');
+    document.getElementById('resultInfo').style.display = 'none';
+  };
+  recognition.onresult = function(e) {
+    var interim = '';
+    for (var i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) finalTranscript += e.results[i][0].transcript + ' ';
+      else interim += e.results[i][0].transcript;
+    }
+    document.getElementById('liveDisplay').innerText = finalTranscript + interim;
+  };
+  recognition.onerror = function(e) {
+    if (e.error === 'not-allowed') {
+      alert('マイクのアクセスが拒否されました。ブラウザの設定でマイクを許可してください。');
+      stopRecording();
+    } else if (e.error !== 'no-speech') {
+      document.getElementById('liveDisplay').innerText = '⚠ エラー：' + e.error;
+      stopRecording();
+    }
+  };
+  recognition.onend = function() { if (isRecording) { try { recognition.start(); } catch(err) {} } };
+  try { recognition.start(); } catch(e) { alert('音声認識の起動に失敗しました：' + e.message); }
+}
+ 
+function stopRecording() {
+  isRecording = false;
+  if (recognition) { recognition.onend = null; recognition.stop(); }
+  var btn = document.getElementById('recordBtn');
+  btn.innerText = '🎤 はっけよい！'; btn.className = 'btn btn-sub';
+  document.getElementById('recordingIndicator').classList.remove('active');
+  endTime = new Date();
+  setTimeout(evaluate, 500);
+}
+ 
+/* ================================================================
+   採点・送信
+================================================================ */
+function evaluate() {
+  if (!finalTranscript || !finalTranscript.trim()) {
+    document.getElementById('liveDisplay').innerText = '音声が認識されませんでした。もう一度お試しください。';
+    return;
+  }
+  var heard   = finalTranscript.toLowerCase().split(/\s+/).filter(function(w) { return w.length > 0; });
+  var targets = currentWords.filter(function(w) { return !w.isProper; });
+  var matchCount = 0;
+  targets.forEach(function(t) {
+    if (heard.some(function(h) { return h === t.clean || h.includes(t.clean) || t.clean.includes(h); })) matchCount++;
+  });
+  var score    = Math.round((matchCount / (targets.length || 1)) * 100);
+  var duration = ((endTime - startTime) / 1000) || 1;
+  var wpm      = Math.round((heard.length / duration) * 60) || 0;
+ 
+  var conditionBonus = Math.floor(Math.random() * 15);
+  var myBattlePower  = (Number(myData.power) || 100) + Math.round(score / 10) + Math.round(wpm / 20) + conditionBonus;
+ 
+  var isWin = false;
+  var resultEl = document.getElementById('resultInfo');
+  resultEl.style.display = 'block';
+ 
+  if (currentMode === 'battle' && selectedOpponent) {
+    var oppCond  = Math.floor(Math.random() * 15);
+    var oppPower = (Number(selectedOpponent.power) || 100) + oppCond;
+    isWin = myBattlePower > oppPower;
+    resultEl.innerHTML =
+      '<div class="' + (isWin ? 'result-win' : 'result-lose') + '">' + (isWin ? '🎉 勝利！' : '💦 惜敗…') + '</div>' +
+      '<span style="color:var(--green)">自分: ' + myBattlePower + '（体調+' + conditionBonus + '）</span>　vs　' +
+      '<span style="color:var(--red)">' + selectedOpponent.name + ': ' + oppPower + '（体調+' + oppCond + '）</span>';
+  } else {
+    resultEl.innerHTML =
+      '稽古結果：<strong>' + score + '点</strong> ／ ' + wpm + ' WPM<br>' +
+      '体調ボーナス: +' + conditionBonus + '　今回の戦闘力: <strong>' + myBattlePower + '</strong>';
+  }
+ 
+  var newPower = (currentMode === 'battle' && isWin) ? myBattlePower : (Number(myData.power) || 100);
+  renderWords(heard);
+ 
+  var grade       = document.getElementById('gradeSel').value;
+  var cls         = document.getElementById('classSel').value;
+  var assignIdx   = document.getElementById('assignmentSelect').value;
+  var assignTitle = assignments[assignIdx] ? assignments[assignIdx].title : '';
+ 
+  fetch(GAS_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify({
+      action: 'recordProgress', grade: grade, className: cls,
+      id: myData.id, name: myData.name, assignmentTitle: assignTitle,
+      score: score, wpm: wpm,
+      isBattle: (currentMode === 'battle'), isWin: isWin,
+      newPower: newPower, heardText: finalTranscript.trim()
+    }),
+    mode: 'no-cors'
+  }).catch(function(err) { console.warn('記録送信エラー:', err); });
+}
+ 
+/* ================================================================
+   TTS
+================================================================ */
+function playTTS(t) {
+  synth.cancel();
+  var text = (t === 'full') ? currentWords.map(function(w) { return w.display; }).join(' ') : t;
+  var u = new SpeechSynthesisUtterance(text);
+  u.lang = 'en-US'; u.rate = 0.8;
+  synth.speak(u);
+}
+function stopTTS() { synth.cancel(); }
+ 
+/* ================================================================
+   ── 生徒：マイ成績ダッシュボード ──
+================================================================ */
+function loadMyStats() {
+  var grade = document.getElementById('gradeSel').value;
+  callGAS({ action: 'getLogs', grade: grade, studentId: myData.id },
+    function(logs) {
+      allLogs = logs;
+      renderMyStats(logs);
+    },
+    function(err) {
+      document.getElementById('myStatsContent').innerHTML =
+        '<div class="error-box">データ取得エラー：' + err.message + '</div>';
+    }
+  );
+}
+ 
+function renderMyStats(logs) {
+  var el = document.getElementById('myStatsContent');
+  if (!logs || logs.length === 0) {
+    el.innerHTML = '<p style="text-align:center;color:#aaa;padding:20px;">まだ記録がありません。稽古や対戦で記録をつけよう！</p>';
+    return;
+  }
+ 
+  // 集計
+  var totalSessions = logs.length;
+  var avgScore = Math.round(logs.reduce(function(s,r){ return s + (Number(r.score)||0); }, 0) / totalSessions);
+  var avgWpm   = Math.round(logs.reduce(function(s,r){ return s + (Number(r.wpm)||0);   }, 0) / totalSessions);
+ 
+  // レッスン別
+  var lessonMap = {};
+  logs.forEach(function(r) {
+    var t = r.assignmentTitle || '不明';
+    if (!lessonMap[t]) lessonMap[t] = { count: 0, scoreSum: 0, wpmSum: 0 };
+    lessonMap[t].count++;
+    lessonMap[t].scoreSum += Number(r.score) || 0;
+    lessonMap[t].wpmSum   += Number(r.wpm)   || 0;
+  });
+ 
+  // スコア時系列（最新20件）
+  var recent = logs.slice(-20);
+ 
+  var html = '';
+ 
+  // 統計カード
+  html += '<div class="stat-grid">';
+  html += statBox(totalSessions, '回', '総練習回数');
+  html += statBox(avgScore,       '点', '平均スコア');
+  html += statBox(avgWpm,         'wpm','平均WPM');
+  html += '</div>';
+ 
+  // 折れ線グラフ（スコア推移）
+  html += '<div class="dash-title">📈 スコア推移（直近' + recent.length + '回）</div>';
+  html += '<div class="chart-wrap">' + buildLineChart(recent.map(function(r){ return Number(r.score)||0; }), 'スコア', 100) + '</div>';
+ 
+  // WPM推移
+  var maxWpm = Math.max.apply(null, recent.map(function(r){ return Number(r.wpm)||0; })) || 100;
+  html += '<div class="dash-title">⚡ WPM推移（直近' + recent.length + '回）</div>';
+  html += '<div class="chart-wrap">' + buildLineChart(recent.map(function(r){ return Number(r.wpm)||0; }), 'WPM', maxWpm) + '</div>';
+ 
+  // レッスン別表
+  html += '<div class="dash-title">📚 レッスン別成績</div>';
+  html += '<table class="lesson-table"><thead><tr><th>レッスン</th><th>練習回数</th><th>平均スコア</th><th>平均WPM</th></tr></thead><tbody>';
+  Object.keys(lessonMap).forEach(function(t) {
+    var d = lessonMap[t];
+    var avgS = Math.round(d.scoreSum / d.count);
+    var avgW = Math.round(d.wpmSum   / d.count);
+    html += '<tr><td style="text-align:left">' + t + '</td>' +
+            '<td>' + d.count + '回</td>' +
+            '<td class="' + scoreClass(avgS) + '">' + avgS + '点</td>' +
+            '<td>' + avgW + '</td></tr>';
+  });
+  html += '</tbody></table>';
+ 
+  el.innerHTML = html;
+}
+ 
+/* ================================================================
+   ── 先生：全体ダッシュボード ──
+================================================================ */
+function loadTeacherDashboard(grade) {
+  document.getElementById('teacherTableBody').innerHTML =
+    '<tr><td colspan="7"><div class="spinner" style="margin:10px auto;"></div></td></tr>';
+ 
+  callGAS({ action: 'getLogs', grade: grade },
+    function(logs) {
+      renderTeacherDashboard(logs, grade);
+    },
+    function(err) {
+      document.getElementById('teacherTableBody').innerHTML =
+        '<tr><td colspan="7" class="error-box">エラー：' + err.message + '</td></tr>';
+    }
+  );
+}
+ 
+function renderTeacherDashboard(logs, grade) {
+  if (!logs || logs.length === 0) {
+    document.getElementById('teacherTableBody').innerHTML =
+      '<tr><td colspan="7" style="padding:20px;color:#aaa;">データがありません</td></tr>';
+    return;
+  }
+ 
+  // クラス・レッスン絞り込みオプション構築
+  var classes = [], lessons = [];
+  logs.forEach(function(r) {
+    if (r.className && classes.indexOf(r.className) < 0) classes.push(r.className);
+    if (r.assignmentTitle && lessons.indexOf(r.assignmentTitle) < 0) lessons.push(r.assignmentTitle);
+  });
+  var cf = document.getElementById('teacherClassFilter');
+  var lf = document.getElementById('teacherAssignFilter');
+  cf.innerHTML = '<option value="">全クラス</option>';
+  lf.innerHTML = '<option value="">全レッスン</option>';
+  classes.sort().forEach(function(c) { cf.add(new Option(c + '組', c)); });
+  lessons.forEach(function(l) { lf.add(new Option(l, l)); });
+ 
+  // 全データをグローバルに保持
+  window._teacherLogs = logs;
+  window._teacherGrade = grade;
+ 
+  filterTeacherTable();
+}
+ 
+function filterTeacherTable() {
+  var logs  = window._teacherLogs || [];
+  var classF  = document.getElementById('teacherClassFilter').value;
+  var lessonF = document.getElementById('teacherAssignFilter').value;
+ 
+  var filtered = logs.filter(function(r) {
+    return (!classF  || r.className      === classF) &&
+           (!lessonF || r.assignmentTitle === lessonF);
+  });
+ 
+  // 生徒別集計
+  var studentMap = {};
+  filtered.forEach(function(r) {
+    var key = r.studentId || r.name;
+    if (!studentMap[key]) studentMap[key] = {
+      name: r.name, className: r.className, rank: r.rank || '序ノ口',
+      count: 0, scoreSum: 0, wpmSum: 0, battles: 0, wins: 0
+    };
+    var s = studentMap[key];
+    s.count++;
+    s.scoreSum += Number(r.score) || 0;
+    s.wpmSum   += Number(r.wpm)   || 0;
+    if (r.isBattle === 'true' || r.isBattle === true) { s.battles++; if (r.isWin === 'true' || r.isWin === true) s.wins++; }
+  });
+ 
+  // サマリ
+  var studentCount = Object.keys(studentMap).length;
+  var totalSess    = filtered.length;
+  var overallAvgScore = totalSess ? Math.round(filtered.reduce(function(s,r){ return s+(Number(r.score)||0); },0)/totalSess) : 0;
+  var overallAvgWpm   = totalSess ? Math.round(filtered.reduce(function(s,r){ return s+(Number(r.wpm)||0);   },0)/totalSess) : 0;
+  document.getElementById('teacherSummary').innerHTML =
+    statBox(studentCount,     '人', '対象生徒数') +
+    statBox(totalSess,        '回', '総練習回数') +
+    statBox(overallAvgScore,  '点', '平均スコア') +
+    statBox(overallAvgWpm,    'wpm','平均WPM');
+ 
+  // 生徒テーブル
+  var rows = Object.values(studentMap).sort(function(a,b){ return (b.scoreSum/b.count)-(a.scoreSum/a.count); });
+  var tbody = document.getElementById('teacherTableBody');
+  tbody.innerHTML = '';
+  rows.forEach(function(s) {
+    var avgS = Math.round(s.scoreSum / s.count);
+    var avgW = Math.round(s.wpmSum   / s.count);
+    var wr   = s.battles ? Math.round(s.wins / s.battles * 100) + '%' : '-';
+    var tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td style="text-align:left; font-weight:700;">' + s.name + '</td>' +
+      '<td>' + (s.className||'-') + '組</td>' +
+      '<td><span class="rank-badge">' + (s.rank||'序ノ口') + '</span></td>' +
+      '<td class="' + scoreClass(avgS) + '">' + avgS + '点</td>' +
+      '<td>' + avgW + '</td>' +
+      '<td>' + s.count + '回</td>' +
+      '<td>' + wr + '</td>';
+    tbody.appendChild(tr);
+  });
+ 
+  // レッスン別
+  var lessonMap = {};
+  filtered.forEach(function(r) {
+    var t = r.assignmentTitle || '不明';
+    if (!lessonMap[t]) lessonMap[t] = { count:0, scoreSum:0, wpmSum:0 };
+    lessonMap[t].count++;
+    lessonMap[t].scoreSum += Number(r.score)||0;
+    lessonMap[t].wpmSum   += Number(r.wpm)||0;
+  });
+  var lb = document.getElementById('teacherLessonBody');
+  lb.innerHTML = '';
+  Object.keys(lessonMap).forEach(function(t) {
+    var d = lessonMap[t];
+    var avgS = Math.round(d.scoreSum/d.count);
+    var avgW = Math.round(d.wpmSum/d.count);
+    var tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td style="text-align:left">' + t + '</td>' +
+      '<td class="' + scoreClass(avgS) + '">' + avgS + '点</td>' +
+      '<td>' + avgW + '</td>' +
+      '<td>' + d.count + '回</td>';
+    lb.appendChild(tr);
+  });
+}
+ 
+/* ================================================================
+   ── グラフ・ヘルパー ──
+================================================================ */
+function buildLineChart(values, label, maxVal) {
+  if (!values.length) return '<p style="color:#aaa;text-align:center;padding:10px;">データなし</p>';
+  var W = 320, H = 100, pad = 28;
+  var n = values.length;
+  var xStep = n > 1 ? (W - pad*2) / (n-1) : 0;
+  var yScale = (H - pad) / (maxVal || 1);
+ 
+  var points = values.map(function(v, i) {
+    return [(pad + i * xStep).toFixed(1), (H - pad/2 - v * yScale).toFixed(1)];
+  });
+ 
+  var polyline = points.map(function(p){ return p[0]+','+p[1]; }).join(' ');
+ 
+  // グラデーション塗り
+  var fillPath = 'M' + points[0][0] + ',' + (H - pad/2) +
+    ' L' + points.map(function(p){ return p[0]+','+p[1]; }).join(' L') +
+    ' L' + points[points.length-1][0] + ',' + (H - pad/2) + ' Z';
+ 
+  var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;max-width:' + W + 'px;">';
+  svg += '<defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#8b0000" stop-opacity=".25"/><stop offset="100%" stop-color="#8b0000" stop-opacity=".02"/></linearGradient></defs>';
+  // 軸
+  svg += '<line x1="'+pad+'" y1="'+(H-pad/2)+'" x2="'+W+'" y2="'+(H-pad/2)+'" stroke="#ddd" stroke-width="1"/>';
+  // 塗り
+  svg += '<path d="' + fillPath + '" fill="url(#lg)"/>';
+  // 折れ線
+  svg += '<polyline points="' + polyline + '" fill="none" stroke="#8b0000" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+  // 点
+  points.forEach(function(p, i) {
+    svg += '<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3.5" fill="#8b0000"/>';
+    if (i === points.length-1) {
+      svg += '<text x="'+p[0]+'" y="'+(Number(p[1])-7)+'" text-anchor="middle" font-size="10" fill="#8b0000" font-weight="bold">'+values[i]+'</text>';
+    }
+  });
+  // Y軸ラベル
+  svg += '<text x="4" y="'+(H-pad/2)+'" font-size="9" fill="#aaa">0</text>';
+  svg += '<text x="4" y="'+(pad/2+4)+'" font-size="9" fill="#aaa">'+maxVal+'</text>';
+  svg += '</svg>';
+  return svg;
+}
+ 
+function statBox(num, unit, label) {
+  return '<div class="stat-box"><div class="stat-num">' + num + '</div>' +
+         '<div class="stat-unit">' + unit + '</div>' +
+         '<div class="stat-label">' + label + '</div></div>';
+}
+ 
+function scoreClass(s) {
+  return s >= 80 ? 'score-hi' : s >= 50 ? 'score-mi' : 'score-lo';
+}
+</script>
+</body>
+</html>
